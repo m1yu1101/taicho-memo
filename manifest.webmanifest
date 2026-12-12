@@ -1,0 +1,15 @@
+{
+  "name": "体調メモ",
+  "short_name": "体調メモ",
+  "description": "毎日の体調記録を、診察で伝えやすい形にまとめるWebアプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f6f3",
+  "theme_color": "#4f7cac",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

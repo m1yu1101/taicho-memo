@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="auto">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="毎日30秒で体調を記録し、診察日にまとめて見せられる体調記録メモ。データは端末内にだけ保存されます。">
+<meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17181a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="体調メモ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>体調メモ</title>
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --surface-2: #f1efea;
+    --text: #2b2b2b;
+    --muted: #767676;
+    --border: #e3e0da;
+    --accent: #4f7cac;
+    --accent-weak: #e6eef7;
+    --accent-text: #ffffff;
+    --danger: #b9473f;
+    --warn-bg: #fdf3e1;
+    --warn-text: #7a5212;
+    --m1: #e58f8f;
+    --m2: #eeb27a;
+    --m3: #e8d77a;
+    --m4: #a6d48a;
+    --m5: #72c2a3;
+    --m-text: #2b2b2b;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 2px 10px rgba(0,0,0,.04);
+  }
+  :root[data-theme="dark"] {
+    --bg: #17181a; --surface: #222326; --surface-2: #2b2c30; --text: #ececec; --muted: #a0a0a0;
+    --border: #36373c; --accent: #84aedb; --accent-weak: #263342; --accent-text: #14181d; --danger: #e0786f;
+    --warn-bg: #3a3122; --warn-text: #f0d29a;
+    --m1: #c46d6d; --m2: #c98f5a; --m3: #c2b25a; --m4: #86b56c; --m5: #57a387; --m-text: #15161a; --shadow: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="auto"] {
+      --bg: #17181a; --surface: #222326; --surface-2: #2b2c30; --text: #ececec; --muted: #a0a0a0;
+      --border: #36373c; --accent: #84aedb; --accent-weak: #263342; --accent-text: #14181d; --danger: #e0786f;
+      --warn-bg: #3a3122; --warn-text: #f0d29a;
+      --m1: #c46d6d; --m2: #c98f5a; --m3: #c2b25a; --m4: #86b56c; --m5: #57a387; --m-text: #15161a; --shadow: none;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+    font-size: 16px; line-height: 1.6;
+    -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .app { max-width: 520px; margin: 0 auto; padding: 0 16px calc(88px + env(safe-area-inset-bottom)); }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 16px 0 8px; }
+  header.top h1 { font-size: 18px; margin: 0; letter-spacing: .04em; }
+  .save-status { font-size: 12px; color: var(--muted); min-height: 1em; transition: opacity .3s; }
+
+  .demo-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--accent); color: var(--accent-text);
+    border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; font-weight: 600;
+  }
+  .demo-bar button { white-space: nowrap; flex-shrink: 0; background: var(--accent-text); color: var(--accent); border: none; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700; }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow);
+  }
+  .card h3 { font-size: 14px; margin: 0 0 10px; font-weight: 700; }
+  .card h4 { font-size: 13px; margin: 14px 0 8px; font-weight: 700; color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); margin: -6px 0 10px; }
+  .opt { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+
+  /* お知らせ */
+  .notice {
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: 14px;
+    background: var(--accent-weak); color: var(--text); border: 1px solid transparent;
+  }
+  .notice.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .notice p { margin: 0; }
+  .notice ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
+  .notice .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .notice .actions button {
+    border: none; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700;
+    background: var(--accent); color: var(--accent-text);
+  }
+  .notice .actions button.ghost { background: transparent; color: inherit; text-decoration: underline; font-weight: 400; padding: 6px 4px; }
+
+  /* 日付ナビ */
+  .date-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .date-nav .label { text-align: center; flex: 1; }
+  .date-nav .label strong { display: block; font-size: 20px; }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface); font-size: 18px; display: grid; place-items: center; flex-shrink: 0;
+  }
+  .icon-btn:disabled { opacity: .3; cursor: default; }
+  .link-btn { background: none; border: none; color: var(--accent); font-size: 13px; padding: 4px 8px; text-decoration: underline; }
+
+  /* 気分 */
+  .mood-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .mood-btn {
+    border: 2px solid var(--border); background: var(--surface-2); border-radius: 12px;
+    padding: 10px 2px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    min-height: 72px; transition: transform .08s;
+  }
+  .mood-btn:active { transform: scale(.96); }
+  .mood-btn .num { font-size: 22px; font-weight: 700; line-height: 1.1; }
+  .mood-btn .txt { font-size: 10.5px; color: var(--muted); line-height: 1.2; text-align: center; }
+  .mood-btn[aria-pressed="true"] { border-color: transparent; color: var(--m-text); }
+  .mood-btn[aria-pressed="true"] .txt { color: var(--m-text); }
+  .mood-btn[data-v="1"][aria-pressed="true"] { background: var(--m1); }
+  .mood-btn[data-v="2"][aria-pressed="true"] { background: var(--m2); }
+  .mood-btn[data-v="3"][aria-pressed="true"] { background: var(--m3); }
+  .mood-btn[data-v="4"][aria-pressed="true"] { background: var(--m4); }
+  .mood-btn[data-v="5"][aria-pressed="true"] { background: var(--m5); }
+
+  /* 睡眠 */
+  .stepper { display: flex; align-items: center; gap: 10px; }
+  .stepper input {
+    flex: 1; min-width: 0; text-align: center; font-size: 24px; font-weight: 700; padding: 6px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
+  }
+  .stepper .unit { font-size: 14px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+  .tag-chip { border: 2px solid var(--border); background: var(--surface-2); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  .tag-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 700; }
+
+  /* 2〜3択 */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg.three { grid-template-columns: repeat(3, 1fr); }
+  .seg button {
+    border: 2px solid var(--border); background: var(--surface-2); border-radius: 12px;
+    padding: 10px 6px; font-weight: 600; font-size: 15px;
+  }
+  .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .med-row { display: flex; align-items: center; gap: 10px; }
+  .med-row + .med-row { margin-top: 8px; }
+  .med-row .slot { width: 2.5em; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+  .med-row .seg { flex: 1; }
+
+  textarea, .text-input {
+    width: 100%; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); padding: 10px 12px; resize: vertical;
+  }
+  .counter { text-align: right; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+  .badge.empty { background: var(--surface-2); color: var(--muted); }
+
+  /* カレンダー */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .cal-head strong { font-size: 18px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-wd { text-align: center; font-size: 11px; color: var(--muted); padding: 2px 0; }
+  .cal-wd.sun { color: var(--danger); }
+  .cal-cell {
+    aspect-ratio: 1 / 1.15; border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px;
+    padding: 3px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    font-size: 12px; position: relative;
+  }
+  .cal-cell .d { font-size: 12px; line-height: 1.3; }
+  .cal-cell .mv { font-size: 16px; font-weight: 700; line-height: 1.2; }
+  .cal-cell .sl { font-size: 10px; line-height: 1.2; opacity: .85; }
+  .cal-cell.has-mood { border-color: transparent; color: var(--m-text); }
+  .cal-cell.m1 { background: var(--m1); } .cal-cell.m2 { background: var(--m2); } .cal-cell.m3 { background: var(--m3); }
+  .cal-cell.m4 { background: var(--m4); } .cal-cell.m5 { background: var(--m5); }
+  .cal-cell.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cal-cell.future { opacity: .4; cursor: default; }
+  .cal-cell.future.visit { opacity: 1; }
+  .cal-cell.blank { visibility: hidden; }
+  .cal-cell .note-dot { position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
+  .cal-cell .visit-mark {
+    position: absolute; top: 2px; left: 3px; font-size: 9px; font-weight: 700; line-height: 1;
+    background: var(--accent); color: var(--accent-text); border-radius: 4px; padding: 2px 3px;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--muted); margin-top: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  /* まとめ */
+  .period { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 6px; }
+  .period button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 8px 2px; font-size: 13px; }
+  .period button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .period button.dim { opacity: .5; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .stat .v { font-size: 20px; font-weight: 700; line-height: 1.3; }
+  .stat .s { font-size: 11px; color: var(--muted); }
+
+  .visit-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .add-row { display: flex; gap: 8px; }
+  .add-row input { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); padding: 8px 10px; }
+  .add-row button { border: none; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-weight: 700; padding: 0 16px; }
+  .removable { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .removable span {
+    display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--border);
+    border-radius: 999px; padding: 2px 4px 2px 12px; font-size: 13px; background: var(--surface-2);
+  }
+  .removable span.past { color: var(--muted); }
+  .removable button { border: none; background: none; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); font-size: 15px; }
+
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding-top: 6px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+  .bar { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--accent); min-height: 2px; }
+  .bar.none { background: transparent; border: 1px dashed var(--border); height: 100% !important; opacity: .6; }
+  .bar.m1 { background: var(--m1); } .bar.m2 { background: var(--m2); } .bar.m3 { background: var(--m3); }
+  .bar.m4 { background: var(--m4); } .bar.m5 { background: var(--m5); }
+  .bar-labels { display: flex; gap: 3px; margin-top: 4px; }
+  .bar-labels span { flex: 1; text-align: center; font-size: 9px; color: var(--muted); min-width: 0; overflow: visible; white-space: nowrap; }
+
+  .tag-stats { list-style: none; margin: 0; padding: 0; }
+  .tag-stats li { display: grid; grid-template-columns: 6.5em 1fr 3em; align-items: center; gap: 8px; font-size: 14px; padding: 3px 0; }
+  .tag-stats .track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+  .tag-stats .fill { height: 100%; background: var(--accent); border-radius: 999px; }
+  .tag-stats .n { text-align: right; color: var(--muted); font-size: 13px; }
+
+  .day-list { list-style: none; margin: 0; padding: 0; }
+  .day-list li { padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+  .day-list li:first-child { border-top: none; }
+  .day-list .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  .day-list .date { font-weight: 700; min-width: 72px; }
+  .day-list .sub { color: var(--muted); font-size: 13px; margin-top: 2px; word-break: break-word; }
+  .mood-pill { display: inline-block; min-width: 22px; text-align: center; border-radius: 6px; font-weight: 700; color: var(--m-text); font-size: 13px; padding: 0 6px; }
+  .mood-pill.m1 { background: var(--m1); } .mood-pill.m2 { background: var(--m2); } .mood-pill.m3 { background: var(--m3); }
+  .mood-pill.m4 { background: var(--m4); } .mood-pill.m5 { background: var(--m5); }
+
+  pre.preview {
+    white-space: pre-wrap; word-break: break-word; background: var(--surface-2); border-radius: 10px;
+    padding: 12px; font-family: inherit; font-size: 13px; margin: 0 0 12px; max-height: 300px; overflow: auto;
+  }
+
+  .btn { display: block; width: 100%; border: none; border-radius: 12px; padding: 14px; font-weight: 700; background: var(--accent); color: var(--accent-text); }
+  .btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+  .btn + .btn { margin-top: 8px; }
+
+  /* 設定 */
+  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+  .setting-row .desc { font-size: 12px; color: var(--muted); }
+  .switch { position: relative; width: 50px; height: 30px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch .track { position: absolute; inset: 0; background: var(--border); border-radius: 999px; transition: background .2s; }
+  .switch .track::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(20px); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .small-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .small-seg button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 8px 4px; font-size: 14px; }
+  .small-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .about { font-size: 13px; color: var(--muted); }
+  .about p, .howto p { margin: 0 0 8px; }
+  .howto { font-size: 13px; }
+  .howto ol { margin: 0 0 10px; padding-left: 20px; }
+
+  .empty-msg { text-align: center; color: var(--muted); font-size: 14px; padding: 16px 0; }
+
+  /* 診察用まとめへの大きなボタン */
+  .cta {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+    border: none; border-radius: var(--radius); padding: 14px 18px; margin-bottom: 12px;
+    background: var(--accent); color: var(--accent-text); text-align: left; box-shadow: var(--shadow);
+  }
+  .cta strong { display: block; font-size: 17px; }
+  .cta span { font-size: 12px; opacity: .9; }
+  .cta .arrow { font-size: 22px; font-weight: 700; }
+  .view-title { font-size: 20px; margin: 4px 0 4px; }
+  .view-lead { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+  .check-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; cursor: pointer; }
+  .check-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .flag-list { list-style: none; margin: 0; padding: 0; }
+  .flag-list li { padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
+  .flag-list li:first-child { border-top: none; }
+  .flag-list .date { font-weight: 700; margin-right: 8px; }
+  .muted-line { font-size: 13px; color: var(--muted); margin: 10px 0 0; word-break: break-word; }
+  .copy-top { margin-bottom: 12px; }
+
+  nav.tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface);
+    border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 10;
+  }
+  nav.tabs .inner { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+  nav.tabs button {
+    background: none; border: none; padding: 8px 0 10px; display: flex; flex-direction: column;
+    align-items: center; gap: 2px; font-size: 11px; color: var(--muted);
+  }
+  nav.tabs button svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  nav.tabs button[aria-selected="true"] { color: var(--accent); font-weight: 700; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(10px); background: var(--text); color: var(--bg);
+    padding: 10px 18px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; z-index: 20; max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  footer.note { text-align: center; font-size: 11px; color: var(--muted); padding: 8px 0 16px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>体調メモ</h1>
+    <span class="save-status" id="saveStatus" aria-live="polite"></span>
+  </header>
+
+  <div class="demo-bar" id="demoBar" hidden>
+    <span>サンプルデータを表示中（保存されません）</span>
+    <button id="exitDemo">終了する</button>
+  </div>
+
+  <!-- ===== 記録 ===== -->
+  <section class="view active" id="view-record" aria-labelledby="tab-record">
+    <button class="cta" id="openSummary">
+      <div><strong>診察用まとめを見る</strong><span id="ctaSub">直近14日分を1画面に</span></div>
+      <span class="arrow" aria-hidden="true">›</span>
+    </button>
+    <div id="notices"></div>
+
+    <div class="card">
+      <div class="date-nav">
+        <button class="icon-btn" id="prevDay" aria-label="前の日">‹</button>
+        <div class="label">
+          <strong id="recDate">--</strong>
+          <span id="recBadge" class="badge empty">未記録</span>
+        </div>
+        <button class="icon-btn" id="nextDay" aria-label="次の日">›</button>
+      </div>
+      <div style="text-align:center; margin-top:4px;">
+        <button class="link-btn" id="goToday" hidden>今日に戻る</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>気分</h3>
+      <div class="mood-row" id="moodRow" role="group" aria-label="気分を5段階で選ぶ"></div>
+    </div>
+
+    <div class="card">
+      <h3><label for="sleepInput">睡眠時間</label></h3>
+      <div class="stepper">
+        <button class="icon-btn" id="sleepMinus" aria-label="30分減らす">−</button>
+        <input id="sleepInput" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="--">
+        <span class="unit">時間</span>
+        <button class="icon-btn" id="sleepPlus" aria-label="30分増やす">＋</button>
+      </div>
+      <div class="chips" id="sleepChips"></div>
+      <h4>眠りの質<span class="opt">任意</span></h4>
+      <div class="seg three" id="sleepQSeg" role="group" aria-label="眠りの質">
+        <button data-q="1" aria-pressed="false">悪い</button>
+        <button data-q="2" aria-pressed="false">ふつう</button>
+        <button data-q="3" aria-pressed="false">良い</button>
+      </div>
+    </div>
+
+    <div class="card" id="medCard">
+      <h3>薬</h3>
+      <div id="medSlots"></div>
+    </div>
+
+    <div class="card">
+      <h3><label for="noteInput">ひとことメモ</label></h3>
+      <p class="hint">気になったこと、いつもと違ったことなど</p>
+      <textarea id="noteInput" rows="2" maxlength="120" placeholder="例：午後から頭が重かった"></textarea>
+      <div class="counter"><span id="noteCount">0</span> / 120</div>
+      <label class="check-row"><input type="checkbox" id="flagInput"> 診察で伝えたい</label>
+    </div>
+
+    <div class="card" id="tagCard">
+      <h3>体の調子<span class="opt">任意・当てはまるものだけ</span></h3>
+      <div class="chips" id="tagChips" style="margin-top:0" role="group" aria-label="体の不調"></div>
+    </div>
+
+    <p class="empty-msg" style="padding:4px 0 8px; font-size:12px;">入力すると自動で保存されます。どの項目も空欄のままで大丈夫です</p>
+    <button class="btn danger" id="clearDay" hidden>この日の記録を消す</button>
+  </section>
+
+  <!-- ===== カレンダー ===== -->
+  <section class="view" id="view-calendar" aria-labelledby="tab-calendar">
+    <div class="card">
+      <div class="cal-head">
+        <button class="icon-btn" id="prevMonth" aria-label="前の月">‹</button>
+        <strong id="calTitle">--</strong>
+        <button class="icon-btn" id="nextMonth" aria-label="次の月">›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="legend" id="calLegend"></div>
+    </div>
+    <div class="card" id="monthStats"></div>
+  </section>
+
+  <!-- ===== 診察用まとめ ===== -->
+  <section class="view" id="view-summary" aria-labelledby="tab-summary">
+    <h2 class="view-title">診察用まとめ</h2>
+    <p class="view-lead">この画面をそのまま先生に見せるか、テキストをコピーして使えます。</p>
+
+    <div class="card">
+      <h3>対象期間</h3>
+      <div class="period" id="periodSeg">
+        <button data-mode="visit" aria-pressed="false">前回の診察から</button>
+        <button data-mode="7" aria-pressed="false">1週間</button>
+        <button data-mode="14" aria-pressed="false">2週間</button>
+        <button data-mode="28" aria-pressed="false">4週間</button>
+      </div>
+      <p class="hint" style="margin:10px 0 0;" id="periodLabel"></p>
+    </div>
+
+    <button class="btn copy-top" id="copyBtnTop">まとめをテキストでコピー</button>
+
+    <div class="card">
+      <h3>概要</h3>
+      <div class="stats" id="statsBox"></div>
+      <p class="muted-line" id="unrecordedLine"></p>
+    </div>
+
+    <div class="card">
+      <h3>先生に伝えたいこと</h3>
+      <ul class="flag-list" id="flagList"></ul>
+      <h4><label for="visitNote">今回まとめて伝えたいこと</label><span class="opt">任意</span></h4>
+      <textarea id="visitNote" rows="3" maxlength="400" placeholder="例：最近寝つきが悪い日が増えた"></textarea>
+      <div style="text-align:right"><button class="link-btn" id="clearVisitNote">診察が終わったので消す</button></div>
+    </div>
+
+    <div class="card">
+      <h3>気分の推移</h3>
+      <div class="bars" id="moodBars"></div>
+      <div class="bar-labels" id="moodLabels"></div>
+    </div>
+
+    <div class="card">
+      <h3>睡眠時間</h3>
+      <div class="bars" id="sleepBars"></div>
+      <div class="bar-labels" id="sleepLabels"></div>
+    </div>
+
+    <div class="card" id="tagStatsCard">
+      <h3>体の調子の記録があった日</h3>
+      <ul class="tag-stats" id="tagStats"></ul>
+    </div>
+
+    <div class="card">
+      <h3>日ごとの記録（古い順）</h3>
+      <ul class="day-list" id="dayList"></ul>
+    </div>
+
+    <div class="card">
+      <h3>コピー用テキスト</h3>
+      <pre class="preview" id="summaryText"></pre>
+      <button class="btn" id="copyBtn">テキストをコピー</button>
+    </div>
+
+    <div class="card">
+      <h3>診察日の登録</h3>
+      <p class="hint" style="margin:0 0 10px;">登録すると「前回の診察から」の期間でまとめられ、記録画面に次の診察までの日数が出ます</p>
+      <div class="visit-info" id="visitInfo"></div>
+      <div class="add-row">
+        <label class="sr-only" for="visitInput">診察日を追加</label>
+        <input type="date" id="visitInput">
+        <button id="addVisit">追加</button>
+      </div>
+      <div class="removable" id="visitList"></div>
+    </div>
+  </section>
+
+  <!-- ===== 設定 ===== -->
+  <section class="view" id="view-settings" aria-labelledby="tab-settings">
+    <div class="card">
+      <h3>表示</h3>
+      <div class="small-seg" id="themeSeg" role="group" aria-label="テーマ">
+        <button data-theme="auto">自動</button>
+        <button data-theme="light">ライト</button>
+        <button data-theme="dark">ダーク</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>薬</h3>
+      <div class="setting-row">
+        <div>
+          <div>薬チェックを使う</div>
+          <div class="desc">薬を飲んでいない人はオフにできます</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="useMedToggle">
+          <span class="track"></span>
+          <span class="sr-only">薬チェックを使う</span>
+        </label>
+      </div>
+      <div id="medPlanBox">
+        <h4>飲むタイミング</h4>
+        <div class="small-seg" id="medPlanSeg" role="group" aria-label="薬を飲むタイミング">
+          <button data-plan="once">1日1回</button>
+          <button data-plan="twice">朝・夜</button>
+          <button data-plan="thrice">朝・昼・夜</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>体の調子</h3>
+      <div class="setting-row">
+        <div>
+          <div>体の調子の項目を使う</div>
+          <div class="desc">頭痛・だるさなどをタップで記録できます</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="useTagsToggle">
+          <span class="track"></span>
+          <span class="sr-only">体の調子の項目を使う</span>
+        </label>
+      </div>
+      <div id="tagEditor">
+      <h4>項目（最大12個）</h4>
+      <div class="add-row">
+        <label class="sr-only" for="tagInput">項目を追加</label>
+        <input type="text" id="tagInput" maxlength="10" placeholder="例：せき">
+        <button id="addTag">追加</button>
+      </div>
+      <div class="removable" id="tagList"></div>
+      </div>
+    </div>
+
+    <div class="card howto">
+      <h3>ホーム画面に追加する</h3>
+      <p>ホーム画面に追加すると、アプリのように開けます。iPhoneでは、追加しておかないと<strong>しばらく開かなかったときに記録が消えることがあります</strong>。</p>
+      <p><strong>iPhone（Safari）</strong></p>
+      <ol><li>画面下の共有ボタン（□に↑）を押す</li><li>「ホーム画面に追加」を選ぶ</li></ol>
+      <p><strong>Android（Chrome）</strong></p>
+      <ol><li>右上の︙メニューを押す</li><li>「ホーム画面に追加」を選ぶ</li></ol>
+    </div>
+
+    <div class="card">
+      <h3>データ</h3>
+      <p class="hint" style="margin:0 0 6px;">記録はこの端末のブラウザの中にだけ保存されています。機種変更などに備えて、ときどきバックアップしてください。</p>
+      <p class="hint" style="margin:0 0 12px;" id="lastBackup"></p>
+      <button class="btn secondary" id="exportBtn">バックアップを保存（JSON）</button>
+      <button class="btn secondary" id="importBtn">バックアップから復元</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <button class="btn danger" id="resetBtn" style="margin-top:16px;">すべての記録を削除</button>
+    </div>
+
+    <div class="card">
+      <h3>サンプルデータ</h3>
+      <p class="hint" style="margin:0 0 12px;">架空の4週間分の記録で、画面の使い方を試せます。今の記録には影響しません。</p>
+      <button class="btn secondary" id="startDemo">サンプルデータで試す</button>
+    </div>
+
+    <div class="card about">
+      <h3 style="color:var(--text)">このアプリについて</h3>
+      <p>毎日の体調記録を、診察で伝えやすい形にまとめるWebアプリです。</p>
+      <p>入力したデータは、この端末のブラウザ（localStorage）にだけ保存されます。サーバーや外部サービスには一切送信されません。</p>
+      <p>このアプリは記録を整理するための道具です。医療的な判断やアドバイスは行いません。体調の相談は医師・薬剤師にしてください。</p>
+      <p id="recordCount"></p>
+    </div>
+  </section>
+
+  <footer class="note">記録はこの端末のブラウザ（localStorage）にだけ保存され、外部には送信されません</footer>
+</div>
+
+<nav class="tabs" role="tablist" aria-label="画面切り替え">
+  <div class="inner">
+    <button role="tab" id="tab-record" data-view="record" aria-selected="true">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      記録
+    </button>
+    <button role="tab" id="tab-summary" data-view="summary" aria-selected="false">
+      <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+      診察まとめ
+    </button>
+    <button role="tab" id="tab-calendar" data-view="calendar" aria-selected="false">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+      カレンダー
+    </button>
+    <button role="tab" id="tab-settings" data-view="settings" aria-selected="false">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      設定
+    </button>
+  </div>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= 定数 ================= */
+  const STORAGE_KEY = 'taicho-memo:v1';   // 既存データを引き継ぐためキー名は変えない
+  const DATA_VERSION = 2;
+  const MOOD_LABELS = { 1: 'とても悪い', 2: '悪い', 3: 'ふつう', 4: '良い', 5: 'とても良い' };
+  const SLEEPQ_LABELS = { 1: '悪い', 2: 'ふつう', 3: '良い' };
+  const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+  const SLEEP_PRESETS = [5, 6, 7, 8, 9];
+  const MED_PLANS = { once: ['d'], twice: ['am', 'pm'], thrice: ['am', 'noon', 'pm'] };
+  const MED_LABELS = { d: '1日1回', am: '朝', noon: '昼', pm: '夜' };
+  const MED_KEYS = Object.keys(MED_LABELS);
+  const DEFAULT_TAGS = ['頭痛', 'だるさ', '食欲がない', '吐き気', '腹痛', '肩こり', 'めまい', '眠気'];
+  const MAX_TAGS = 12;
+  const BACKUP_REMIND_DAYS = 14;
+
+  /* ================= 日付ユーティリティ（ローカル時刻で扱う） ================= */
+  const pad = n => String(n).padStart(2, '0');
+  const toKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const todayKey = () => toKey(new Date());
+  const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return toKey(d); };
+  const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 86400000);
+  const fmtShort = k => { const d = fromKey(k); return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`; };
+  const fmtFull = k => { const d = fromKey(k); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`; };
+  // 連続する日付を「11/29(日)〜12/2(水)」のようにまとめる
+  function fmtDayRanges(keys) {
+    const out = [];
+    let i = 0;
+    while (i < keys.length) {
+      let j = i;
+      while (j + 1 < keys.length && daysBetween(keys[j], keys[j + 1]) === 1) j++;
+      out.push(j - i >= 2 ? `${fmtShort(keys[i])}〜${fmtShort(keys[j])}` : keys.slice(i, j + 1).map(fmtShort).join('、'));
+      i = j + 1;
+    }
+    return out.join('、');
+  }
+  const isValidKey = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && toKey(fromKey(k)) === k;
+
+  /* ================= データの整形・検証 ================= */
+  function cleanTag(t) {
+    if (typeof t !== 'string') return null;
+    const s = t.trim().slice(0, 10);
+    return s ? s : null;
+  }
+  function cleanTags(arr, max) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    for (const t of arr) {
+      const c = cleanTag(t);
+      if (c && !out.includes(c)) out.push(c);
+      if (out.length >= max) break;
+    }
+    return out;
+  }
+
+  function cleanRecord(r) {
+    if (!r || typeof r !== 'object') return null;
+    const mood = Number.isInteger(r.mood) && r.mood >= 1 && r.mood <= 5 ? r.mood : null;
+    const sNum = typeof r.sleep === 'number' ? r.sleep : (r.sleep === '' || r.sleep == null ? NaN : Number(r.sleep));
+    const sleep = Number.isFinite(sNum) && sNum >= 0 && sNum <= 24 ? Math.round(sNum * 10) / 10 : null;
+    const sleepQ = Number.isInteger(r.sleepQ) && r.sleepQ >= 1 && r.sleepQ <= 3 ? r.sleepQ : null;
+
+    // 薬：v1は "taken" / "missed" の文字列。v2は { d|am|noon|pm: 値 } の形
+    let med = null;
+    const okMed = v => v === 'taken' || v === 'missed';
+    if (okMed(r.med)) med = { d: r.med };
+    else if (r.med && typeof r.med === 'object') {
+      const m = {};
+      for (const k of MED_KEYS) if (okMed(r.med[k])) m[k] = r.med[k];
+      if (Object.keys(m).length) med = m;
+    }
+
+    const tags = cleanTags(r.tags, 20);
+    const note = typeof r.note === 'string' ? r.note.slice(0, 120) : '';
+    const flag = r.flag === true;   // 「診察で伝えたい」印
+    if (mood === null && sleep === null && sleepQ === null && med === null && tags.length === 0 && note.trim() === '') return null;
+    return { mood, sleep, sleepQ, med, tags, note, flag, updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : new Date().toISOString() };
+  }
+
+  function normalize(raw) {
+    const d = raw && typeof raw === 'object' ? raw : {};
+    const records = {};
+    if (d.records && typeof d.records === 'object') {
+      for (const [k, r] of Object.entries(d.records)) {
+        if (!isValidKey(k)) continue;
+        const rec = cleanRecord(r);
+        if (rec) records[k] = rec;
+      }
+    }
+    const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
+    const tags = Array.isArray(s.tags) ? cleanTags(s.tags, MAX_TAGS) : DEFAULT_TAGS.slice();
+    const visits = Array.isArray(d.visits) ? [...new Set(d.visits.filter(isValidKey))].sort() : [];
+    const h = d.hints && typeof d.hints === 'object' ? d.hints : {};
+    return {
+      version: DATA_VERSION,
+      records,
+      settings: {
+        theme: ['auto', 'light', 'dark'].includes(s.theme) ? s.theme : 'auto',
+        useMed: s.useMed !== false,
+        medPlan: MED_PLANS[s.medPlan] ? s.medPlan : 'once',
+        useTags: s.useTags !== false,
+        tags
+      },
+      visits,
+      visitNote: typeof d.visitNote === 'string' ? d.visitNote.slice(0, 400) : '',
+      lastBackupAt: typeof d.lastBackupAt === 'string' ? d.lastBackupAt : null,
+      hints: {
+        homeDismissed: h.homeDismissed === true,
+        backupSnoozeUntil: typeof h.backupSnoozeUntil === 'string' ? h.backupSnoozeUntil : null
+      }
+    };
+  }
+
+  /* ================= 保存 ================= */
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return normalize(JSON.parse(raw));
+    } catch (e) { /* 読めなければ空で開始 */ }
+    return normalize({});
+  }
+
+  let state = load();
+  let demo = false;   // サンプル表示中は保存しない
+
+  function persist() {
+    if (demo) return true;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      toast('保存できませんでした（ブラウザの設定を確認してください）');
+      return false;
+    }
+  }
+
+  // ブラウザに「このデータを勝手に消さないで」と頼む（対応ブラウザのみ）
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+  /* ================= 共通UI ================= */
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let toastTimer;
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+  let statusTimer;
+  function flashSaved() {
+    const el = $('saveStatus');
+    el.textContent = demo ? 'サンプルのため保存されません' : '保存しました';
+    el.style.opacity = '1';
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { el.style.opacity = '0'; }, 1500);
+  }
+  const moodClass = m => (m ? `m${m}` : '');
+  const medSlots = () => MED_PLANS[state.settings.medPlan];
+  const isStandalone = () => window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', state.settings.theme);
+    document.querySelectorAll('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === state.settings.theme)));
+  }
+
+  /* 診察日 */
+  function nextVisit() { const t = todayKey(); return state.visits.find(v => v >= t) || null; }
+  function prevVisit() { const t = todayKey(); const past = state.visits.filter(v => v < t); return past.length ? past[past.length - 1] : null; }
+
+  /* ================= タブ ================= */
+  let currentView = 'record';
+  function showView(name) {
+    currentView = name;
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
+    document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === name)));
+    renderCurrent();
+    window.scrollTo(0, 0);
+  }
+  function renderCurrent() {
+    $('demoBar').hidden = !demo;
+    if (currentView === 'record') renderRecord();
+    if (currentView === 'calendar') renderCalendar();
+    if (currentView === 'summary') renderSummary();
+    if (currentView === 'settings') renderSettings();
+  }
+  document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+
+  /* ====================================================
+     記録画面
+     ==================================================== */
+  let recDate = todayKey();
+
+  const moodRow = $('moodRow');
+  for (let v = 1; v <= 5; v++) {
+    const b = document.createElement('button');
+    b.className = 'mood-btn';
+    b.dataset.v = v;
+    b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', `気分 ${v}：${MOOD_LABELS[v]}`);
+    b.innerHTML = `<span class="num">${v}</span><span class="txt">${MOOD_LABELS[v]}</span>`;
+    b.addEventListener('click', () => {
+      const cur = getRecord(recDate);
+      updateRecord({ mood: cur && cur.mood === v ? null : v });
+    });
+    moodRow.appendChild(b);
+  }
+
+  SLEEP_PRESETS.forEach(h => {
+    const c = document.createElement('button');
+    c.className = 'chip';
+    c.textContent = `${h}時間`;
+    c.addEventListener('click', () => updateRecord({ sleep: h }));
+    $('sleepChips').appendChild(c);
+  });
+
+  $('sleepQSeg').querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => {
+      const v = Number(b.dataset.q);
+      const cur = getRecord(recDate);
+      updateRecord({ sleepQ: cur && cur.sleepQ === v ? null : v });
+    });
+  });
+
+  function getRecord(k) { return state.records[k] || null; }
+
+  function updateRecord(patch) {
+    const base = getRecord(recDate) || {};
+    const merged = Object.assign({}, base, patch, { updatedAt: new Date().toISOString() });
+    const cleaned = cleanRecord(merged);
+    if (cleaned) state.records[recDate] = cleaned;
+    else delete state.records[recDate];
+    if (persist()) flashSaved();
+    renderRecord({ keepNote: 'note' in patch });
+  }
+
+  function renderNotices() {
+    const box = $('notices');
+    const today = todayKey();
+    const html = [];
+    const recCount = Object.keys(state.records).length;
+
+    // はじめての人向け
+    if (!demo && recCount === 0) {
+      html.push(`<div class="notice"><p>はじめまして。どんな画面になるか、先にサンプルデータで見てみることもできます。</p>
+        <div class="actions"><button data-act="demo">サンプルデータで試す</button></div></div>`);
+    }
+
+    // 昨日の分の入力案内（責める表現にしない。2日以上前から使っている人だけ）
+    const y = addDays(today, -1);
+    if (recDate === today && !state.records[y] && Object.keys(state.records).some(k => k < y)) {
+      html.push(`<div class="notice"><p>昨日（${fmtShort(y)}）の分も、あとから記録できます。</p>
+        <div class="actions"><button data-act="yesterday">昨日の分を入力する</button></div></div>`);
+    }
+
+    // iPhoneでホーム画面に追加していない
+    if (!demo && isIOS() && !isStandalone() && !state.hints.homeDismissed) {
+      html.push(`<div class="notice warn"><p><strong>ホーム画面への追加をおすすめします。</strong>iPhoneのSafariでは、しばらく開かないと記録が消えることがあります。</p>
+        <ol><li>画面下の共有ボタン（□に↑）を押す</li><li>「ホーム画面に追加」を選ぶ</li></ol>
+        <div class="actions"><button class="ghost" data-act="homeDismiss">追加したので閉じる</button></div></div>`);
+    }
+
+    // バックアップの促し
+    if (!demo && recCount >= 7) {
+      const now = Date.now();
+      const snoozed = state.hints.backupSnoozeUntil && Date.parse(state.hints.backupSnoozeUntil) > now;
+      const days = state.lastBackupAt ? Math.floor((now - Date.parse(state.lastBackupAt)) / 86400000) : null;
+      if (!snoozed && (days === null || days >= BACKUP_REMIND_DAYS)) {
+        const msg = days === null ? 'まだ一度もバックアップしていません。' : `最後のバックアップから${days}日たっています。`;
+        html.push(`<div class="notice warn"><p>${msg}機種変更や不具合に備えて、保存しておきましょう。</p>
+          <div class="actions"><button data-act="backup">バックアップを保存</button><button class="ghost" data-act="backupLater">あとで</button></div></div>`);
+      }
+    }
+    box.innerHTML = html.join('');
+  }
+
+  $('notices').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'demo') startDemo();
+    if (act === 'summary') openSummary();
+    if (act === 'yesterday') { recDate = addDays(todayKey(), -1); renderRecord(); }
+    if (act === 'homeDismiss') { state.hints.homeDismissed = true; persist(); renderRecord(); }
+    if (act === 'backup') exportBackup();
+    if (act === 'backupLater') {
+      state.hints.backupSnoozeUntil = new Date(Date.now() + 7 * 86400000).toISOString();
+      persist(); renderRecord();
+    }
+  });
+
+  function renderTags(r) {
+    const box = $('tagChips');
+    box.innerHTML = '';
+    const selected = r ? r.tags : [];
+    // 設定の項目＋（設定から消したが、この日に記録されている項目）
+    const list = state.settings.tags.concat(selected.filter(t => !state.settings.tags.includes(t)));
+    if (!list.length) {
+      box.innerHTML = '<span class="hint" style="margin:0">設定画面で項目を追加できます</span>';
+      return;
+    }
+    list.forEach(t => {
+      const c = document.createElement('button');
+      c.className = 'tag-chip';
+      c.textContent = t;
+      c.setAttribute('aria-pressed', String(selected.includes(t)));
+      c.addEventListener('click', () => {
+        const cur = (getRecord(recDate) || {}).tags || [];
+        updateRecord({ tags: cur.includes(t) ? cur.filter(x => x !== t) : cur.concat(t) });
+      });
+      box.appendChild(c);
+    });
+  }
+
+  function renderMed(r) {
+    const box = $('medSlots');
+    box.innerHTML = '';
+    const slots = medSlots();
+    slots.forEach(slot => {
+      const row = document.createElement('div');
+      row.className = 'med-row';
+      if (slots.length > 1) {
+        const lab = document.createElement('span');
+        lab.className = 'slot';
+        lab.textContent = MED_LABELS[slot];
+        row.appendChild(lab);
+      }
+      const seg = document.createElement('div');
+      seg.className = 'seg';
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', slots.length > 1 ? `${MED_LABELS[slot]}の薬` : '薬を飲んだか');
+      [['taken', '飲んだ'], ['missed', '飲んでない']].forEach(([val, label]) => {
+        const b = document.createElement('button');
+        b.textContent = label;
+        const cur = r && r.med ? r.med[slot] : null;
+        b.setAttribute('aria-pressed', String(cur === val));
+        b.addEventListener('click', () => {
+          const rec = getRecord(recDate);
+          const m = Object.assign({}, rec && rec.med ? rec.med : {});
+          if (m[slot] === val) delete m[slot]; else m[slot] = val;
+          updateRecord({ med: m });
+        });
+        seg.appendChild(b);
+      });
+      row.appendChild(seg);
+      box.appendChild(row);
+    });
+  }
+
+  function renderRecord(opts = {}) {
+    const today = todayKey();
+    if (recDate > today) recDate = today;
+    const r = getRecord(recDate);
+
+    renderNotices();
+    $('recDate').textContent = recDate === today ? `今日 ${fmtShort(recDate)}` : fmtFull(recDate);
+    const badge = $('recBadge');
+    const isVisit = state.visits.includes(recDate);
+    badge.textContent = (r ? '記録済み' : '未記録') + (isVisit ? '・診察日' : '');
+    badge.classList.toggle('empty', !r);
+    $('nextDay').disabled = recDate >= today;
+    $('goToday').hidden = recDate === today;
+    $('clearDay').hidden = !r;
+
+    moodRow.querySelectorAll('.mood-btn').forEach(b => b.setAttribute('aria-pressed', String(!!r && r.mood === Number(b.dataset.v))));
+    if (document.activeElement !== $('sleepInput')) $('sleepInput').value = r && r.sleep !== null ? r.sleep : '';
+    $('sleepQSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!r && r.sleepQ === Number(b.dataset.q))));
+    $('tagCard').hidden = !state.settings.useTags;
+    if (state.settings.useTags) renderTags(r);
+    $('flagInput').checked = !!r && r.flag;
+    $('ctaSub').textContent = summaryHint();
+    $('medCard').hidden = !state.settings.useMed;
+    if (state.settings.useMed) renderMed(r);
+    if (!opts.keepNote) $('noteInput').value = r ? r.note : '';
+    $('noteCount').textContent = $('noteInput').value.length;
+  }
+
+  function changeDay(n) {
+    const next = addDays(recDate, n);
+    if (next > todayKey()) return;
+    recDate = next;
+    renderRecord();
+  }
+  $('prevDay').addEventListener('click', () => changeDay(-1));
+  $('nextDay').addEventListener('click', () => changeDay(1));
+  $('goToday').addEventListener('click', () => { recDate = todayKey(); renderRecord(); });
+
+  const sleepInput = $('sleepInput');
+  function stepSleep(delta) {
+    const cur = parseFloat(sleepInput.value);
+    let v = Number.isFinite(cur) ? cur + delta : (delta > 0 ? 7 : 6.5);
+    v = Math.min(24, Math.max(0, Math.round(v * 2) / 2));
+    updateRecord({ sleep: v });
+  }
+  $('sleepMinus').addEventListener('click', () => stepSleep(-0.5));
+  $('sleepPlus').addEventListener('click', () => stepSleep(0.5));
+  sleepInput.addEventListener('change', () => {
+    const raw = sleepInput.value.trim();
+    if (raw === '') { updateRecord({ sleep: null }); return; }
+    const v = parseFloat(raw);
+    if (!Number.isFinite(v) || v < 0 || v > 24) {
+      toast('睡眠時間は0〜24の数字で入力してください');
+      sleepInput.blur();
+      renderRecord();
+      return;
+    }
+    updateRecord({ sleep: Math.round(v * 10) / 10 });
+  });
+
+  const noteInput = $('noteInput');
+  let noteTimer;
+  noteInput.addEventListener('input', () => {
+    $('noteCount').textContent = noteInput.value.length;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => updateRecord({ note: noteInput.value }), 500);
+  });
+  noteInput.addEventListener('blur', () => {
+    clearTimeout(noteTimer);
+    const r = getRecord(recDate);
+    if ((r ? r.note : '') !== noteInput.value) updateRecord({ note: noteInput.value });
+  });
+
+  $('flagInput').addEventListener('change', e => {
+    clearTimeout(noteTimer);
+    updateRecord({ flag: e.target.checked, note: noteInput.value });
+  });
+
+  function summaryHint() {
+    const nv = nextVisit();
+    if (nv === todayKey()) return '今日は診察日です';
+    return nv ? `次の診察まであと${daysBetween(todayKey(), nv)}日` : '直近14日分を1画面に';
+  }
+  function openSummary() { summaryMode = defaultMode(); showView('summary'); }
+  $('openSummary').addEventListener('click', openSummary);
+
+  $('clearDay').addEventListener('click', () => {
+    if (!confirm(`${fmtFull(recDate)} の記録を消しますか？`)) return;
+    delete state.records[recDate];
+    persist();
+    renderRecord();
+    toast('記録を消しました');
+  });
+
+  /* ====================================================
+     カレンダー画面
+     ==================================================== */
+  let calYear, calMonth;
+  (() => { const t = new Date(); calYear = t.getFullYear(); calMonth = t.getMonth(); })();
+
+  function renderCalendar() {
+    const grid = $('calGrid');
+    grid.innerHTML = '';
+    $('calTitle').textContent = `${calYear}年${calMonth + 1}月`;
+
+    // 次の診察日がある月までは進めるようにする
+    const t = new Date();
+    const nv = nextVisit();
+    const limit = nv && nv > todayKey() ? fromKey(nv) : t;
+    $('nextMonth').disabled = calYear > limit.getFullYear() || (calYear === limit.getFullYear() && calMonth >= limit.getMonth());
+
+    WEEKDAYS.forEach((w, i) => {
+      const el = document.createElement('div');
+      el.className = 'cal-wd' + (i === 0 ? ' sun' : '');
+      el.textContent = w;
+      grid.appendChild(el);
+    });
+
+    const first = new Date(calYear, calMonth, 1);
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    for (let i = 0; i < first.getDay(); i++) {
+      const b = document.createElement('div');
+      b.className = 'cal-cell blank';
+      grid.appendChild(b);
+    }
+
+    const today = todayKey();
+    let recorded = 0, moodSum = 0, moodN = 0, sleepSum = 0, sleepN = 0;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const k = toKey(new Date(calYear, calMonth, d));
+      const r = getRecord(k);
+      const cell = document.createElement('button');
+      cell.className = 'cal-cell';
+      const future = k > today;
+      const visit = state.visits.includes(k);
+      if (future) { cell.classList.add('future'); cell.disabled = true; }
+      if (k === today) cell.classList.add('today');
+      if (visit) cell.classList.add('visit');
+
+      let label = `${calMonth + 1}月${d}日`;
+      let html = `<span class="d">${d}</span>`;
+      if (visit) { html += '<span class="visit-mark" aria-hidden="true">診</span>'; label += ' 診察日'; }
+      if (r) {
+        recorded++;
+        if (r.mood) {
+          cell.classList.add('has-mood', moodClass(r.mood));
+          html += `<span class="mv">${r.mood}</span>`;
+          label += ` 気分${r.mood}`;
+          moodSum += r.mood; moodN++;
+        }
+        if (r.sleep !== null) {
+          html += `<span class="sl">${r.sleep}h</span>`;
+          label += ` 睡眠${r.sleep}時間`;
+          sleepSum += r.sleep; sleepN++;
+        }
+        if ((r.note && r.note.trim()) || r.tags.length) { html += '<span class="note-dot" aria-hidden="true"></span>'; label += ' メモ・体の不調あり'; }
+      } else if (!future) {
+        label += ' 未記録';
+      }
+      cell.innerHTML = html;
+      cell.setAttribute('aria-label', label);
+      if (!future) cell.addEventListener('click', () => { recDate = k; showView('record'); });
+      grid.appendChild(cell);
+    }
+
+    $('calLegend').innerHTML = [1, 2, 3, 4, 5]
+      .map(v => `<span><i style="background:var(--m${v})"></i>${v} ${MOOD_LABELS[v]}</span>`).join('')
+      + '<span>・右上の点＝メモ・体の不調あり</span><span>「診」＝診察日</span>';
+
+    const ms = $('monthStats');
+    if (recorded === 0) {
+      ms.innerHTML = '<p class="empty-msg" style="margin:0">この月の記録はまだありません</p>';
+    } else {
+      ms.innerHTML = `<h3>${calMonth + 1}月のようす</h3>
+        <div class="stats">
+          <div class="stat"><div class="k">記録した日</div><div class="v">${recorded}日</div></div>
+          <div class="stat"><div class="k">気分の平均</div><div class="v">${moodN ? (moodSum / moodN).toFixed(1) : '--'}</div></div>
+          <div class="stat"><div class="k">睡眠の平均</div><div class="v">${sleepN ? (sleepSum / sleepN).toFixed(1) + 'h' : '--'}</div></div>
+        </div>`;
+    }
+  }
+  $('prevMonth').addEventListener('click', () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); });
+  $('nextMonth').addEventListener('click', () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); });
+
+  /* ====================================================
+     まとめ画面
+     ==================================================== */
+  const defaultMode = () => '14';   // 初期表示は直近14日
+  let summaryMode = defaultMode();
+
+  document.querySelectorAll('#periodSeg button').forEach(b => {
+    b.addEventListener('click', () => {
+      if (b.dataset.mode === 'visit' && !prevVisit()) {
+        toast('前回の診察日を登録すると使えます');
+        return;
+      }
+      summaryMode = b.dataset.mode;
+      renderSummary();
+    });
+  });
+
+  function currentRange() {
+    const end = todayKey();
+    if (summaryMode === 'visit') {
+      const pv = prevVisit();
+      if (pv) {
+        const start = addDays(pv, 1);
+        return { start: start > end ? end : start, end, sinceVisit: pv };
+      }
+      summaryMode = '14';
+    }
+    const n = Number(summaryMode);
+    return { start: addDays(end, -(n - 1)), end, sinceVisit: null };
+  }
+
+  function collect(range) {
+    const n = daysBetween(range.start, range.end) + 1;
+    const list = [];
+    for (let i = 0; i < n; i++) {
+      const k = addDays(range.start, i);
+      list.push({ key: k, rec: getRecord(k) });
+    }
+    const recs = list.filter(x => x.rec);
+    const moods = recs.map(x => x.rec.mood).filter(v => v !== null);
+    const sleeps = recs.map(x => x.rec.sleep).filter(v => v !== null);
+    const avg = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
+    let taken = 0, missed = 0, medDays = 0, medAllTakenDays = 0;
+    recs.forEach(({ rec }) => {
+      if (!rec.med) return;
+      const vals = Object.values(rec.med);
+      vals.forEach(v => (v === 'taken' ? taken++ : missed++));
+      medDays++;
+      if (vals.every(v => v === 'taken')) medAllTakenDays++;
+    });
+    const unrecorded = list.filter(x => !x.rec).map(x => x.key);
+    const flagged = recs.filter(x => x.rec.flag && x.rec.note.trim());
+    const tagCount = {};
+    recs.forEach(({ rec }) => rec.tags.forEach(t => { tagCount[t] = (tagCount[t] || 0) + 1; }));
+    const tagList = Object.entries(tagCount).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+    return Object.assign({}, range, {
+      list, recs,
+      moodAvg: avg(moods), moodMin: moods.length ? Math.min(...moods) : null, moodMax: moods.length ? Math.max(...moods) : null,
+      sleepAvg: avg(sleeps), sleepMin: sleeps.length ? Math.min(...sleeps) : null, sleepMax: sleeps.length ? Math.max(...sleeps) : null,
+      badSleepDays: recs.filter(x => x.rec.sleepQ === 1).length,
+      sleepQN: recs.filter(x => x.rec.sleepQ !== null).length,
+      taken, missed, medDays, medAllTakenDays, unrecorded, flagged, tagList
+    });
+  }
+
+  const fmtH = v => (v === null ? '--' : `${Number.isInteger(v) ? v : v.toFixed(1)}時間`);
+
+  function medText(med) {
+    if (!med) return '薬-';
+    const keys = MED_KEYS.filter(k => med[k]);
+    if (keys.length === 1 && keys[0] === 'd') return med.d === 'taken' ? '薬○' : '薬×';
+    return '薬 ' + keys.map(k => `${MED_LABELS[k] === '1日1回' ? '' : MED_LABELS[k]}${med[k] === 'taken' ? '○' : '×'}`).join('');
+  }
+
+  function buildSummaryText(s) {
+    const useMed = state.settings.useMed;
+    const L = [];
+    L.push(`【体調メモ】${fmtFull(s.start)}〜${fmtFull(s.end)}（${s.list.length}日間）`);
+    if (s.sinceVisit) L.push(`前回の診察（${fmtShort(s.sinceVisit)}）からの記録です`);
+    L.push('');
+    L.push(`記録した日：${s.recs.length}日 / ${s.list.length}日`);
+    if (s.unrecorded.length) L.push(`記録のない日：${s.unrecorded.length}日（${fmtDayRanges(s.unrecorded)}）`);
+    if (s.moodAvg !== null) L.push(`気分の平均：${s.moodAvg.toFixed(1)} / 5（最高${s.moodMax}・最低${s.moodMin}）`);
+    if (s.sleepAvg !== null) L.push(`睡眠の平均：${fmtH(s.sleepAvg)}（最短${fmtH(s.sleepMin)}・最長${fmtH(s.sleepMax)}）`);
+    if (s.sleepQN) L.push(`眠りの質を「悪い」と記録した日：${s.badSleepDays}日`);
+    if (useMed && s.medDays) L.push(`薬：記録した${s.medDays}日のうち、すべて飲んだ日 ${s.medAllTakenDays}日（${Math.round(s.medAllTakenDays / s.medDays * 100)}%）`);
+    if (state.settings.useTags && s.tagList.length) L.push(`体の調子：${s.tagList.map(([t, n]) => `${t} ${n}日`).join('、')}`);
+    const vn = state.visitNote.trim();
+    if (s.flagged.length || vn) {
+      L.push(''); L.push('■ 先生に伝えたいこと');
+      s.flagged.forEach(({ key, rec }) => L.push(`${fmtShort(key)}「${rec.note.trim()}」`));
+      if (vn) L.push(vn);
+    }
+    if (s.recs.length) {
+      L.push('');
+      L.push('■ 日ごとの記録（気分は5段階）');
+      s.recs.forEach(({ key, rec }) => {
+        const p = [fmtShort(key)];
+        p.push(rec.mood !== null ? `気分${rec.mood}` : '気分-');
+        let sl = rec.sleep !== null ? `睡眠${rec.sleep}h` : '睡眠-';
+        if (rec.sleepQ !== null) sl += `(眠り${SLEEPQ_LABELS[rec.sleepQ]})`;
+        p.push(sl);
+        if (useMed) p.push(medText(rec.med));
+        if (state.settings.useTags && rec.tags.length) p.push(rec.tags.join('・'));
+        let line = p.join(' ');
+        if (rec.note && rec.note.trim()) line += `「${rec.note.trim()}」`;
+        L.push(line);
+      });
+    }
+    return L.join('\n');
+  }
+
+  function renderVisitCard() {
+    const today = todayKey();
+    const nv = nextVisit(), pv = prevVisit();
+    $('visitInfo').innerHTML =
+      `<div class="stat"><div class="k">次の診察</div><div class="v" style="font-size:16px">${nv ? fmtShort(nv) : '未登録'}</div><div class="s">${nv ? (nv === today ? '今日' : `あと${daysBetween(today, nv)}日`) : '下から追加できます'}</div></div>` +
+      `<div class="stat"><div class="k">前回の診察</div><div class="v" style="font-size:16px">${pv ? fmtShort(pv) : '未登録'}</div><div class="s">${pv ? `${daysBetween(pv, today)}日前` : ''}</div></div>`;
+    const box = $('visitList');
+    box.innerHTML = '';
+    // 未来の予定すべて＋過去の直近5件
+    const shown = state.visits.filter(v => v >= today).concat(state.visits.filter(v => v < today).slice(-5)).sort();
+    shown.forEach(v => {
+      const sp = document.createElement('span');
+      if (v < today) sp.className = 'past';
+      sp.appendChild(document.createTextNode(fmtShort(v)));
+      const x = document.createElement('button');
+      x.textContent = '×';
+      x.setAttribute('aria-label', `${fmtFull(v)}の診察日を削除`);
+      x.addEventListener('click', () => {
+        state.visits = state.visits.filter(d => d !== v);
+        persist();
+        if (summaryMode === 'visit' && !prevVisit()) summaryMode = '14';
+        renderSummary();
+      });
+      sp.appendChild(x);
+      box.appendChild(sp);
+    });
+  }
+
+  $('addVisit').addEventListener('click', () => {
+    const v = $('visitInput').value;
+    if (!isValidKey(v)) { toast('日付を選んでください'); return; }
+    if (!state.visits.includes(v)) { state.visits.push(v); state.visits.sort(); }
+    persist();
+    $('visitInput').value = '';
+    renderSummary();
+    toast(`${fmtShort(v)} を診察日に追加しました`);
+  });
+
+  function renderSummary() {
+    renderVisitCard();
+    const range = currentRange();
+    const s = collect(range);
+    const useMed = state.settings.useMed;
+
+    const hasPv = !!prevVisit();
+    document.querySelectorAll('#periodSeg button').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === summaryMode));
+      if (b.dataset.mode === 'visit') b.classList.toggle('dim', !hasPv);
+    });
+    $('periodLabel').textContent = `${fmtFull(s.start)} 〜 ${fmtFull(s.end)}（${s.list.length}日間）`;
+
+    const stats = [
+      `<div class="stat"><div class="k">記録した日</div><div class="v">${s.recs.length}<span class="s"> / ${s.list.length}日</span></div></div>`,
+      `<div class="stat"><div class="k">気分の平均（5段階）</div><div class="v">${s.moodAvg !== null ? s.moodAvg.toFixed(1) : '--'}</div><div class="s">${s.moodAvg !== null ? `最高${s.moodMax}・最低${s.moodMin}` : '記録なし'}</div></div>`,
+      `<div class="stat"><div class="k">睡眠の平均</div><div class="v">${s.sleepAvg !== null ? s.sleepAvg.toFixed(1) + 'h' : '--'}</div><div class="s">${s.sleepAvg !== null ? `最短${s.sleepMin}h・最長${s.sleepMax}h` : '記録なし'}</div></div>`,
+    ];
+    if (useMed) stats.push(`<div class="stat"><div class="k">薬をすべて飲んだ日</div><div class="v">${s.medDays ? Math.round(s.medAllTakenDays / s.medDays * 100) + '%' : '--'}</div><div class="s">${s.medDays ? `${s.medDays}日中${s.medAllTakenDays}日` : '記録なし'}</div></div>`);
+    stats.push(`<div class="stat"><div class="k">眠りの質「悪い」と記録</div><div class="v">${s.badSleepDays}<span class="s">日</span></div><div class="s">${s.sleepQN ? `${s.sleepQN}日分の記録から` : '記録なし'}</div></div>`);
+    $('statsBox').innerHTML = stats.join('');
+    $('unrecordedLine').textContent = s.unrecorded.length ? `記録のない日：${s.unrecorded.length}日（${fmtDayRanges(s.unrecorded)}）` : '記録のない日：なし';
+
+    // 先生に伝えたいメモ
+    const fl = $('flagList');
+    fl.innerHTML = '';
+    if (!s.flagged.length) {
+      fl.innerHTML = '<li class="hint" style="margin:0">記録画面のメモで「診察で伝えたい」に印を付けると、ここに集まります</li>';
+    } else {
+      s.flagged.forEach(({ key, rec }) => {
+        const li = document.createElement('li');
+        const d = document.createElement('span'); d.className = 'date'; d.textContent = fmtShort(key);
+        li.appendChild(d);
+        li.appendChild(document.createTextNode(rec.note.trim()));
+        fl.appendChild(li);
+      });
+    }
+    $('tagStatsCard').hidden = !state.settings.useTags;
+
+    // 体の不調
+    const ts = $('tagStats');
+    if (!s.tagList.length) {
+      ts.innerHTML = '<li class="empty-msg" style="display:block">この期間の記録はありません</li>';
+    } else {
+      const max = s.tagList[0][1];
+      ts.innerHTML = s.tagList.map(([t, n]) =>
+        `<li><span>${esc(t)}</span><span class="track"><span class="fill" style="display:block;width:${(n / max) * 100}%"></span></span><span class="n">${n}日</span></li>`).join('');
+    }
+
+    // グラフ
+    const n = s.list.length;
+    const step = Math.max(1, Math.ceil(n / 14));
+    const labelHtml = s.list.map((x, i) => `<span>${i % step === 0 ? fromKey(x.key).getDate() : ''}</span>`).join('');
+    $('moodBars').innerHTML = s.list.map(x => {
+      const m = x.rec && x.rec.mood;
+      return m
+        ? `<div class="bar-col" title="${fmtShort(x.key)} 気分${m}"><div class="bar ${moodClass(m)}" style="height:${m * 20}%"></div></div>`
+        : `<div class="bar-col" title="${fmtShort(x.key)} 記録なし"><div class="bar none"></div></div>`;
+    }).join('');
+    $('moodLabels').innerHTML = labelHtml;
+    const maxSleep = Math.max(10, ...s.list.map(x => (x.rec && x.rec.sleep) || 0));
+    $('sleepBars').innerHTML = s.list.map(x => {
+      const v = x.rec ? x.rec.sleep : null;
+      return v !== null
+        ? `<div class="bar-col" title="${fmtShort(x.key)} 睡眠${v}時間"><div class="bar" style="height:${Math.max(2, (v / maxSleep) * 100)}%"></div></div>`
+        : `<div class="bar-col" title="${fmtShort(x.key)} 記録なし"><div class="bar none"></div></div>`;
+    }).join('');
+    $('sleepLabels').innerHTML = labelHtml;
+
+    // 日ごと（新しい順）
+    const ul = $('dayList');
+    ul.innerHTML = '';
+    if (!s.recs.length) {
+      ul.innerHTML = '<li class="empty-msg" style="cursor:default">この期間の記録はまだありません</li>';
+    } else {
+      s.recs.forEach(({ key, rec }) => {
+        const li = document.createElement('li');
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const add = (text, cls) => { const sp = document.createElement('span'); if (cls) sp.className = cls; sp.textContent = text; meta.appendChild(sp); return sp; };
+        add(fmtShort(key), 'date');
+        if (rec.mood !== null) { const p = add(rec.mood, `mood-pill ${moodClass(rec.mood)}`); p.title = `気分${rec.mood}`; }
+        else add('気分 -');
+        add(rec.sleep !== null ? `睡眠 ${rec.sleep}h${rec.sleepQ !== null ? `（${SLEEPQ_LABELS[rec.sleepQ]}）` : ''}` : '睡眠 -');
+        if (useMed) add(medText(rec.med).replace(/^薬/, '薬 '));
+        li.appendChild(meta);
+        const subText = [state.settings.useTags ? rec.tags.join('・') : '', (rec.flag && rec.note.trim() ? '★ ' : '') + rec.note.trim()].filter(t => t && t !== '★ ').join(' ／ ');
+        if (subText) { const sd = document.createElement('div'); sd.className = 'sub'; sd.textContent = subText; li.appendChild(sd); }
+        li.addEventListener('click', () => { recDate = key; showView('record'); });
+        ul.appendChild(li);
+      });
+    }
+
+    if (document.activeElement !== $('visitNote')) $('visitNote').value = state.visitNote;
+    $('summaryText').textContent = buildSummaryText(s);
+  }
+
+  let visitTimer;
+  $('visitNote').addEventListener('input', e => {
+    clearTimeout(visitTimer);
+    visitTimer = setTimeout(() => {
+      state.visitNote = e.target.value.slice(0, 400);
+      if (persist()) flashSaved();
+      $('summaryText').textContent = buildSummaryText(collect(currentRange()));
+    }, 400);
+  });
+  $('clearVisitNote').addEventListener('click', () => {
+    if (!state.visitNote) return;
+    if (!confirm('「今回伝えたいこと」を消しますか？')) return;
+    state.visitNote = '';
+    persist();
+    renderSummary();
+  });
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+    } catch (e) { /* フォールバックへ */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  $('copyBtnTop').addEventListener('click', () => $('copyBtn').click());
+  $('copyBtn').addEventListener('click', async () => {
+    const ok = await copyText($('summaryText').textContent);
+    toast(ok ? 'コピーしました' : 'コピーできませんでした。テキストを長押しして選択してください');
+  });
+
+  /* ====================================================
+     設定画面
+     ==================================================== */
+  function renderSettings() {
+    applyTheme();
+    $('useMedToggle').checked = state.settings.useMed;
+    $('medPlanBox').hidden = !state.settings.useMed;
+    $('useTagsToggle').checked = state.settings.useTags;
+    $('tagEditor').hidden = !state.settings.useTags;
+    document.querySelectorAll('#medPlanSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.plan === state.settings.medPlan)));
+
+    const tl = $('tagList');
+    tl.innerHTML = '';
+    state.settings.tags.forEach(t => {
+      const sp = document.createElement('span');
+      sp.appendChild(document.createTextNode(t));
+      const x = document.createElement('button');
+      x.textContent = '×';
+      x.setAttribute('aria-label', `${t}を項目から外す`);
+      x.addEventListener('click', () => {
+        state.settings.tags = state.settings.tags.filter(v => v !== t);
+        persist();
+        renderSettings();
+        toast(`「${t}」を外しました（過去の記録は残ります）`);
+      });
+      sp.appendChild(x);
+      tl.appendChild(sp);
+    });
+
+    $('lastBackup').textContent = state.lastBackupAt
+      ? `最後のバックアップ：${fmtFull(toKey(new Date(state.lastBackupAt)))}`
+      : 'まだバックアップしていません';
+    $('recordCount').textContent = `現在の記録：${Object.keys(state.records).length}日分`;
+    $('startDemo').hidden = demo;
+  }
+
+  document.querySelectorAll('#themeSeg button').forEach(b => b.addEventListener('click', () => {
+    state.settings.theme = b.dataset.theme; persist(); applyTheme();
+  }));
+  $('useMedToggle').addEventListener('change', e => {
+    state.settings.useMed = e.target.checked;
+    persist();
+    renderSettings();
+    toast(e.target.checked ? '薬チェックを表示します' : '薬チェックを非表示にしました（記録は残ります）');
+  });
+  $('useTagsToggle').addEventListener('change', e => {
+    state.settings.useTags = e.target.checked;
+    persist();
+    renderSettings();
+  });
+  document.querySelectorAll('#medPlanSeg button').forEach(b => b.addEventListener('click', () => {
+    state.settings.medPlan = b.dataset.plan; persist(); renderSettings();
+  }));
+
+  function addTag() {
+    const t = cleanTag($('tagInput').value);
+    if (!t) { toast('項目名を入力してください'); return; }
+    if (state.settings.tags.includes(t)) { toast('同じ項目がすでにあります'); return; }
+    if (state.settings.tags.length >= MAX_TAGS) { toast(`項目は${MAX_TAGS}個までです`); return; }
+    state.settings.tags.push(t);
+    persist();
+    $('tagInput').value = '';
+    renderSettings();
+  }
+  $('addTag').addEventListener('click', addTag);
+  $('tagInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTag(); } });
+
+  function exportBackup() {
+    if (demo) { toast('サンプル表示中はバックアップできません'); return; }
+    const data = JSON.stringify(Object.assign({ app: 'taicho-memo', exportedAt: new Date().toISOString() }, state), null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `taicho-memo-backup-${todayKey()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    state.lastBackupAt = new Date().toISOString();
+    state.hints.backupSnoozeUntil = null;
+    persist();
+    renderCurrent();
+    toast('バックアップを保存しました');
+  }
+  $('exportBtn').addEventListener('click', exportBackup);
+
+  $('importBtn').addEventListener('click', () => {
+    if (demo) { toast('サンプル表示中は復元できません'); return; }
+    $('importFile').click();
+  });
+  $('importFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      let parsed;
+      try { parsed = JSON.parse(reader.result); } catch (err) { toast('ファイルを読み込めませんでした'); return; }
+      if (!parsed || typeof parsed !== 'object' || !parsed.records) { toast('このアプリのバックアップではないようです'); return; }
+      const incoming = normalize(parsed);
+      const n = Object.keys(incoming.records).length;
+      if (!confirm(`${n}日分の記録を復元します。\n同じ日付の記録はバックアップの内容で上書きされます。よろしいですか？`)) return;
+      Object.assign(state.records, incoming.records);
+      state.visits = [...new Set(state.visits.concat(incoming.visits))].sort();
+      if (incoming.visitNote && !state.visitNote) state.visitNote = incoming.visitNote;
+      persist();
+      renderSettings();
+      toast(`${n}日分を復元しました`);
+    };
+    reader.readAsText(file);
+  });
+
+  $('resetBtn').addEventListener('click', () => {
+    if (demo) { toast('サンプル表示中は削除できません'); return; }
+    if (!confirm('すべての記録と診察日を削除します。元に戻せません。\n先にバックアップを保存することをおすすめします。削除しますか？')) return;
+    state.records = {};
+    state.visits = [];
+    state.visitNote = '';
+    state.lastBackupAt = null;
+    persist();
+    recDate = todayKey();
+    renderSettings();
+    toast('すべての記録を削除しました');
+  });
+
+  /* ====================================================
+     サンプルデータ（保存しない別の状態で表示する）
+     ==================================================== */
+  function makeDemo() {
+    // 毎回同じ内容になるよう、種を固定した乱数を使う
+    let seed = 20261212;
+    const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const today = todayKey();
+    // 日付（今日から何日前か）ごとに決めたメモ。true は「診察で伝えたい」
+    const notes = {
+      25: ['友だちとご飯に行けた', false], 20: ['夜なかなか寝つけなかった', true], 16: ['散歩して少し楽になった', false],
+      12: ['授業に集中できなかった', false], 9: ['寝る前にスマホを見ると眠れない気がする', true],
+      6: ['よく眠れてすっきり', false], 3: ['午後から頭が重かった', true], 1: ['雨で外に出なかった', false]
+    };
+    const skip = [22, 13, 4];   // 記録しなかった日
+    const records = {};
+    for (let i = 27; i >= 0; i--) {
+      if (skip.includes(i)) continue;
+      const k = addDays(today, -i);
+      const mood = Math.min(5, Math.max(1, Math.round(2.9 + 1.5 * Math.sin(i / 3) + (rnd() - 0.5) * 1.2)));
+      const sleep = Math.round((4.8 + mood * 0.5 + rnd() * 1.4) * 2) / 2;
+      const sleepQ = mood <= 2 ? (rnd() < 0.7 ? 1 : 2) : (rnd() < 0.5 ? 3 : 2);
+      const med = { am: rnd() < 0.95 ? 'taken' : 'missed', pm: rnd() < 0.8 ? 'taken' : 'missed' };
+      const tags = [];
+      if (mood <= 2 && rnd() < 0.6) tags.push('だるさ');
+      if (rnd() < 0.15) tags.push('頭痛');
+      if (mood <= 2 && rnd() < 0.3) tags.push('食欲がない');
+      if (rnd() < 0.12) tags.push('肩こり');
+      const [note, flag] = notes[i] || ['', false];
+      records[k] = cleanRecord({ mood, sleep, sleepQ, med, tags, note, flag });
+    }
+    return normalize({
+      records,
+      settings: { theme: state.settings.theme, useMed: true, medPlan: 'twice', tags: DEFAULT_TAGS },
+      visits: [addDays(today, -45), addDays(today, -17), addDays(today, 3)],
+      visitNote: '寝つきが悪い日が続いている\n夜の薬を飲み忘れやすい',
+      lastBackupAt: new Date().toISOString(),
+      hints: { homeDismissed: true }
+    });
+  }
+
+  function startDemo() {
+    demo = true;
+    state = makeDemo();
+    recDate = todayKey();
+    summaryMode = '14';
+    showView('record');
+    toast('サンプルデータを表示しています');
+  }
+  function exitDemo() {
+    demo = false;
+    state = load();
+    recDate = todayKey();
+    summaryMode = defaultMode();
+    applyTheme();
+    try { if (location.search.includes('demo')) history.replaceState(null, '', location.pathname); } catch (e) {}
+    showView('record');
+    toast('サンプルを終了しました');
+  }
+  $('startDemo').addEventListener('click', startDemo);
+  $('exitDemo').addEventListener('click', exitDemo);
+
+  /* ================= 日付が変わったとき（開きっぱなし対策） ================= */
+  let lastToday = todayKey();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const t = todayKey();
+    if (t !== lastToday) {
+      if (recDate === lastToday) recDate = t;
+      lastToday = t;
+      renderCurrent();
+    }
+  });
+
+  /* ================= 起動 ================= */
+  applyTheme();
+  if (new URLSearchParams(location.search).has('demo')) startDemo();
+  else renderRecord();
+})();
+</script>
+</body>
+</html>
